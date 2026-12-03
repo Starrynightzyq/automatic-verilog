@@ -39,10 +39,10 @@ set guioptions=m                    "show menu bar for Gvim
 "                       Other Basic
 " -------------------------------------------------------------
 " tab
-set tabstop=4                       "set tab length as 4 spaces
+set tabstop=3                       "set tab length as 3 spaces
 set expandtab                       "tab automatic change to spaces
-set softtabstop=4                   "backspace delete 4 spaces
-set shiftwidth=4                    "<< and >> move 4 spaces
+set softtabstop=3                   "backspace delete 3 spaces
+set shiftwidth=3                    "<< and >> move 3 spaces
 set backspace=indent,eol,start      "backspace and delete button to delete tab and eol 
 "set autoindent                     "
 

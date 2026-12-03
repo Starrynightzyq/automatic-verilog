@@ -2,7 +2,7 @@
 " Vim Plugin for Verilog Code Automactic Generation 
 " Author:         HonkW
 " Website:        https://honk.wang
-" Last Modified:  2021/10/29 15:11
+" Last Modified:  2026/12/03 18:45
 " Note:           1. Auto function based on zhangguo's vimscript, heavily modified
 "                 2. Rtl Tree based on zhangguo's vimscript, slightly modified
 "                    https://www.vim.org/scripts/script.php?script_id=4067 
@@ -206,9 +206,9 @@ amenu &Verilog.Wave.Invert<TAB><C-F8>                                   :call In
 "}}}3
 
 "Code Snippet 代码段{{{3
-amenu &Verilog.Code.Always@.always\ @(posedge\ or\ posedge)<TAB><;al>   :call AlBpp()<CR>
-amenu &Verilog.Code.Always@.always\ @(posedge\ or\ negedge)<TAB><;an>   :call AlBpn()<CR>
+amenu &Verilog.Code.Always@.always\ @(posedge\ or\ negedge)             :call AlBpn()<CR>
 amenu &Verilog.Code.Always@.always\ @(*)                                :call AlB()<CR>
+amenu &Verilog.Code.FSM@.FSM                                            :call VerilogFSM()<CR>
 amenu &Verilog.Code.Always@.always\ @(negedge\ or\ negedge)             :call AlBnn()<CR>
 amenu &Verilog.Code.Always@.always\ @(posedge)                          :call AlBp()<CR>
 amenu &Verilog.Code.Always@.always\ @(negedge)                          :call AlBn()<CR>
@@ -247,10 +247,8 @@ map <C-F8>      :call Invert()<ESC>
 "}}}3
 
 "Auto 自动化 {{{3
-map <S-F3>      :call AutoInst(0)<ESC>
-map ;ai         :call AutoInst(0)<ESC>
-map <S-F4>      :call AutoPara(0)<ESC>
-map ;ap         :call AutoPara(0)<ESC>
+map <leader>ai  :call AutoInst(0)<ESC>
+map <leader>ap  :call AutoPara(0)<ESC>
 map <S-F5>      :call AutoParaValue(0)<ESC>
 map <S-F6>      :call AutoReg()<ESC>
 map <S-F7>      :call AutoWire()<ESC>
@@ -259,10 +257,11 @@ map <S-F8>      :call AutoDef()<ESC>
 
 "Code Snippet 代码段{{{3
 "Add Always 添加always块
-map ;al         :call AlBpp()<CR>i
-map ;an         :call AlBpn()<CR>i
+map <leader>al  :call AlBpn()<CR>i
+map <leader>aa  :call AlB()<CR>i
+map <leader>fsm :call VerilogFSM()<CR>i
 "Add Header 添加文件头
-map ;hd         :call AddHeader()<CR> 
+map <leader>hd  :call AddHeader()<CR>
 "Add Comment 添加注释
 map ;//         :call AutoComment()<ESC>
 map ;/*         <ESC>:call AutoComment2()<ESC>
@@ -611,15 +610,22 @@ function AutoTemplate() "{{{3
     let filename = expand("%")
     let modulename = matchstr(filename,'\w\+')
     call AddHeader()
-    call append(22, "`timescale 1ns/1ps")
-    call append(23, "")
-    call append(24, "module " . modulename  )
-    call append(25, "(")
-    call append(26, "clk")
-    call append(27, "rst")
-    call append(28, ");")
-    call append(29, "")
-    call append(30, "endmodule")
+    call append(22, "")
+    call append(23, "`default_nettype none")
+    call append(24, "`ifndef DLY")
+    call append(25, "`define DLY #1")
+    call append(26, "`endif")
+    call append(27, "")
+    call append(28, "module " . modulename  )
+    call append(29, "#()")
+    call append(30, "(")
+    call append(31, "   input  wire    clock_core   ,")
+    call append(32, "   input  wire    resetn_core  ,")
+    call append(33, ");")
+    call append(34, "")
+    call append(35, "endmodule // " . modulename)
+    call append(36, "")
+    call append(37, "`default_nettype wire")
 endfunction "}}}3
 
 "}}}2
@@ -682,45 +688,49 @@ function AddHeader() "{{{3
 
 endfunction "}}}3
 
+function VerilogFSM() "{{{3
+endfunction "}}}3
+
 function AlBpp() "{{{3
     let lnum = line(".")
-    for idx in range(1,7)
+    for idx in range(1,9)
         call append(lnum,"")
     endfor
     call setline(lnum+1,"    always@(posedge clk or posedge rst) begin")
     call setline(lnum+2,"        if(rst)begin")
     call setline(lnum+3,"             ")
-    call setline(lnum+4,"        end else begin")
-    call setline(lnum+5,"             ")
-    call setline(lnum+6,"        end")
-    call setline(lnum+7,"    end")
-    call cursor(lnum+4,13)
+    call setline(lnum+4,"        end")
+    call setline(lnum+5,"        else begin")
+    call setline(lnum+6,"             ")
+    call setline(lnum+7,"        end")
+    call setline(lnum+8,"    end")
+    call cursor(lnum+3,13)
 endfunction "}}}3
 
 function AlBpn() "{{{3
     let lnum = line(".")
-    for idx in range(1,7)
+    for idx in range(1,9)
         call append(lnum,"")
     endfor
-    call setline(lnum+1 ,"    always@(posedge clk or negedge nrst) begin")
-    call setline(lnum+2 ,"        if(!nrst)begin")
-    call setline(lnum+3 ,"            ")
-    call setline(lnum+4 ,"        end else begin")
-    call setline(lnum+5 ,"            ")
-    call setline(lnum+6 ,"        end")
-    call setline(lnum+7 ,"    end")
-    call cursor(lnum+4,13)
+    call setline(lnum+1 ,"   always@(posedge clock_core or negedge resetn_core) begin")
+    call setline(lnum+2 ,"      if(!resetn_core)begin")
+    call setline(lnum+3 ,"         ")
+    call setline(lnum+4 ,"      end")
+    call setline(lnum+5 ,"      else begin")
+    call setline(lnum+6 ,"         ")
+    call setline(lnum+7 ,"      end")
+    call setline(lnum+8 ,"   end")
+    call cursor(lnum+3,13)
 endfunction "}}}3
 
 function AlB() "{{{3
     let lnum = line(".")
-    for idx in range(1,3)
+    for idx in range(1,4)
         call append(lnum,"")
     endfor
-    call setline(lnum+1 ,"    always@(*)")
-    call setline(lnum+2 ,"    begin")
-    call setline(lnum+3 ,"        ")
-    call setline(lnum+4 ,"    end")
+    call setline(lnum+1 ,"   always@(*) begin")
+    call setline(lnum+2 ,"      ")
+    call setline(lnum+3 ,"   end")
     call cursor(lnum+2,9)
 endfunction "}}}3
 
