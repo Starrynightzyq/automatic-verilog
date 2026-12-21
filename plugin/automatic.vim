@@ -263,9 +263,9 @@ map <leader>fsm :call VerilogFSM()<CR>i
 "Add Header 添加文件头
 map <leader>hd  :call AddHeader()<CR>
 "Add Comment 添加注释
-map ;//         :call AutoComment()<ESC>
-map ;/*         <ESC>:call AutoComment2()<ESC>
-map ;/$         :call AddCurLineComment()<ESC>
+map <leader>//  :call AutoComment()<ESC>
+map <leader>/*  <ESC>:call AutoComment2()<ESC>
+map <leader>/$  :call AddCurLineComment()<ESC>
 "}}}3
 
 "}}}2
