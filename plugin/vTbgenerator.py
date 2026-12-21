@@ -26,10 +26,14 @@ Usage:
 
 import re
 import sys
-import chardet
 import vim
 import os
-import sys
+
+# chardet 仅在下方已注释的编码探测代码中用到，缺失时不影响 testbench 生成
+try:
+    import chardet
+except ImportError:
+    chardet = None
 
 def delComment( Text ):
     """ removed comment """
