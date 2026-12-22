@@ -89,6 +89,9 @@ let s:project = get(g:,'atv_prject','IC_Design')
 let s:device = get(g:,'atv_device','ASIC')
 let s:email = get(g:,'atv_email','starrynightzyq@gmail.com')
 let s:website = get(g:,'atv_website','https://zhouyuqian.com')
+" 文件头模板路径：默认使用插件 templates/verilog_header.tpl，
+" 可在 vimrc 中通过 g:atv_header_tpl 指定其他模板（.v/.sv 共用）
+let s:plugin_dir = expand('<sfile>:p:h')
 "}}}2
 
 " Verilog Type 定义Verilog变量类型{{{2
@@ -610,82 +613,100 @@ function AutoTemplate() "{{{3
     let filename = expand("%")
     let modulename = matchstr(filename,'\w\+')
     call AddHeader()
-    call append(22, "")
-    call append(23, "`default_nettype none")
-    call append(24, "`ifndef DLY")
-    call append(25, "`define DLY #1")
-    call append(26, "`endif")
-    call append(27, "")
-    call append(28, "module " . modulename  )
-    call append(29, "#()")
-    call append(30, "(")
-    call append(31, "   input  wire    clock_core   ,")
-    call append(32, "   input  wire    resetn_core  ,")
-    call append(33, ");")
-    call append(34, "")
-    call append(35, "endmodule // " . modulename)
-    call append(36, "")
-    call append(37, "`default_nettype wire")
+    call append(line('$'), [
+                \ "`default_nettype none",
+                \ "`ifndef DLY",
+                \ "`define DLY #1",
+                \ "`endif",
+                \ "",
+                \ "module " . modulename,
+                \ "#()",
+                \ "(",
+                \ "   input  wire    clock_core   ,",
+                \ "   input  wire    resetn_core  ,",
+                \ ");",
+                \ "",
+                \ "endmodule // " . modulename,
+                \ "",
+                \ "`default_nettype wire",
+                \ ])
 endfunction "}}}3
 
 "}}}2
 
 "Update Last Modify Time 更新写入时间{{{2
 
-autocmd BufWrite *.v call UpdateLastModifyTime()
+autocmd BufWrite *.v,*.sv call UpdateLastModifyTime()
 
 function UpdateLastModifyTime() "{{{3
-    let line = getline(8)
-    if line =~ '// Last Modified'
-        call setline(8,"// Last Modified : " . strftime("%Y/%m/%d %H:%M"))
-    endif
+    for lnum in range(1, min([line('$'), 100]))
+        if getline(lnum) =~# '^// Last Modified'
+            call setline(lnum, '// Last Modified : ' . strftime("%Y/%m/%d %H:%M"))
+            break
+        endif
+    endfor
 endfunction "}}}3
 
 "}}}2
 
 "Code Snippet 代码段{{{2
 
+function! s:HeaderTemplatePath() "{{{3
+    if exists('g:atv_header_tpl') && !empty(g:atv_header_tpl)
+        return fnamemodify(expand(g:atv_header_tpl), ':p')
+    endif
+    return fnamemodify(s:plugin_dir . '/../templates/verilog_header.tpl', ':p')
+endfunction "}}}3
+
+function! s:HeaderFill(line, tokens) "{{{3
+    let line = a:line
+    for pair in a:tokens
+        let line = substitute(line, '{{' . pair[0] . '}}', '\=' . string(pair[1]), 'g')
+    endfor
+    return line
+endfunction "}}}3
+
 function AddHeader() "{{{3
     let line = getline(1)
     if line =~ '// +FHDR'               "已有文件头的文件不再添加
-        return
+        return 0
     endif
-    
-    let author = s:author
-    let company = s:company
-    let project = s:project
-    let device = s:device
-    let email = s:email
-    let website = s:website
 
-    let filename = expand("%")          "记录当前文件名
-    let timelen = strlen(strftime("%Y/%m/%d"))
-    let authorlen = strlen(author)
+    let tpl = s:HeaderTemplatePath()
+    if !filereadable(tpl)
+        echohl ErrorMsg
+        echomsg 'automatic-verilog: 找不到文件头模板: ' . tpl
+        echohl None
+        return 0
+    endif
 
-    call append(0 , "// +FHDR----------------------------------------------------------------------------")
-    call append(1 , "// Project Name  : ".project)
-    call append(2 , "// Device        : ".device)
-    call append(3 , "// Author        : ".author)
-    call append(4 , "// Email         : ".email)
-    call append(5 , "// Website       : ".website)
-    call append(6 , "// Create On     : ".strftime("%Y/%m/%d %H:%M"))
-    call append(7 , "// Last Modified : ".strftime("%Y/%m/%d %H:%M"))
-    call append(8 , "// File Name     : ".filename)
-    call append(9 , "// Description   :")
-    call append(10, "//         ")
-    call append(11, "// ")
-    call append(12, "// Copyright (c) ".strftime("%Y ") . company . ".")
-    call append(13, "// ALL RIGHTS RESERVED")
-    call append(14, "// ")
-    call append(15, "// ---------------------------------------------------------------------------------")
-    call append(16, "// Modification History:")
-    call append(17, "// Date         By              Version                 Change Description")
-    call append(18, "// ---------------------------------------------------------------------------------")
-    call append(19, "// ".strftime("%Y/%m/%d").repeat(" ", 13-timelen).author.repeat(" ", 16-authorlen)."1.0                     Original")
-    call append(20, "// ")
-    call append(21, "// -FHDR----------------------------------------------------------------------------")
-    call cursor(11,10)
+    let tokens = [
+                \ ['author', s:author],
+                \ ['company', s:company],
+                \ ['project', s:project],
+                \ ['device', s:device],
+                \ ['email', s:email],
+                \ ['website', s:website],
+                \ ['filename', expand('%')],
+                \ ['create_time', strftime('%Y/%m/%d %H:%M')],
+                \ ['last_modified', strftime('%Y/%m/%d %H:%M')],
+                \ ['date', strftime('%Y/%m/%d')],
+                \ ['year', strftime('%Y')],
+                \ ]
+    let lines = []
+    for raw in readfile(tpl)
+        call add(lines, s:HeaderFill(raw, tokens))
+    endfor
 
+    call append(0, lines)
+
+    " 光标放到 Description 的下一行
+    let lnum = search('^// Description', 'n')
+    if lnum > 0
+        call cursor(lnum + 1, 10)
+    endif
+
+    return len(lines)
 endfunction "}}}3
 
 function VerilogFSM() "{{{3
