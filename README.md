@@ -97,12 +97,12 @@ Plugin 'HonkW93/automatic-verilog'
   - [x] 支持跨文件夹
   - [x] 内部集成`tag`
 
-### 2.3 文件头模板
+### 2.3 文件头与 module 模板
 
-新建 `.v`/`.sv`、`<leader>hd`、`:Tb` 共用同一个模板 `templates/verilog_header.tpl`，直接编辑该文件即可修改格式；也可在 vimrc 中用 `g:atv_header_tpl` 指向其他模板文件。
+新建 `.v`/`.sv`、`<leader>hd`、`:Tb` 共用 `templates/verilog_header.tpl`；新建 `.v`/`.sv` 时文件头之后追加的 module 骨架共用 `templates/verilog_module.tpl`。直接编辑这两个文件即可修改格式，也可用 `g:atv_header_tpl` / `g:atv_module_tpl` 指向其他模板文件。
 
-- 占位符：`{{project}}`、`{{device}}`、`{{author}}`、`{{email}}`、`{{website}}`、`{{company}}`、`{{filename}}`、`{{year}}`、`{{date}}`、`{{create_time}}`、`{{last_modified}}`
-- 字段值来自 `g:atv_prject`（上游拼写如此）、`g:atv_device`、`g:atv_author`、`g:atv_email`、`g:atv_website`、`g:atv_company`
+- 占位符：`{{project}}`、`{{device}}`、`{{author}}`、`{{email}}`、`{{website}}`、`{{company}}`、`{{filename}}`、`{{modulename}}`、`{{year}}`、`{{date}}`、`{{create_time}}`、`{{last_modified}}`
+- 字段值来自 `g:atv_prject`（上游拼写如此）、`g:atv_device`、`g:atv_author`、`g:atv_email`、`g:atv_website`、`g:atv_company`；`{{modulename}}` 取当前文件名（去目录和扩展名）
 - 模板首行需保留 `// +FHDR`（用于判断是否已有文件头）；`// Last Modified` 行在保存 `.v`/`.sv` 时自动刷新时间
 - 模板内行数可自由增删，文件头插入后光标自动定位到 `// Description` 的下一行
 

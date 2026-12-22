@@ -89,8 +89,8 @@ let s:project = get(g:,'atv_prject','IC_Design')
 let s:device = get(g:,'atv_device','ASIC')
 let s:email = get(g:,'atv_email','starrynightzyq@gmail.com')
 let s:website = get(g:,'atv_website','https://zhouyuqian.com')
-" 文件头模板路径：默认使用插件 templates/verilog_header.tpl，
-" 可在 vimrc 中通过 g:atv_header_tpl 指定其他模板（.v/.sv 共用）
+" 模板路径：默认使用插件 templates/verilog_header.tpl 与 verilog_module.tpl，
+" 可在 vimrc 中通过 g:atv_header_tpl / g:atv_module_tpl 指定其他模板（.v/.sv 共用）
 let s:plugin_dir = expand('<sfile>:p:h')
 "}}}2
 
@@ -610,26 +610,15 @@ autocmd BufNewFile *.v call AutoTemplate()
 autocmd BufNewFile *.sv call AutoTemplate()
 
 function AutoTemplate() "{{{3
-    let filename = expand("%")
-    let modulename = matchstr(filename,'\w\+')
     call AddHeader()
-    call append(line('$'), [
-                \ "`default_nettype none",
-                \ "`ifndef DLY",
-                \ "`define DLY #1",
-                \ "`endif",
-                \ "",
-                \ "module " . modulename,
-                \ "#()",
-                \ "(",
-                \ "   input  wire    clock_core   ,",
-                \ "   input  wire    resetn_core  ,",
-                \ ");",
-                \ "",
-                \ "endmodule // " . modulename,
-                \ "",
-                \ "`default_nettype wire",
-                \ ])
+    let tpl = s:TemplatePath('module')
+    if !filereadable(tpl)
+        echohl ErrorMsg
+        echomsg 'automatic-verilog: 找不到 module 模板: ' . tpl
+        echohl None
+        return
+    endif
+    call append(line('$'), s:TemplateRender(tpl, s:TemplateTokens()))
 endfunction "}}}3
 
 "}}}2
@@ -651,19 +640,45 @@ endfunction "}}}3
 
 "Code Snippet 代码段{{{2
 
-function! s:HeaderTemplatePath() "{{{3
-    if exists('g:atv_header_tpl') && !empty(g:atv_header_tpl)
-        return fnamemodify(expand(g:atv_header_tpl), ':p')
+function! s:TemplatePath(name) "{{{3
+    let var = 'g:atv_' . a:name . '_tpl'
+    if exists(var) && !empty(eval(var))
+        return fnamemodify(expand(eval(var)), ':p')
     endif
-    return fnamemodify(s:plugin_dir . '/../templates/verilog_header.tpl', ':p')
+    return fnamemodify(s:plugin_dir . '/../templates/verilog_' . a:name . '.tpl', ':p')
 endfunction "}}}3
 
-function! s:HeaderFill(line, tokens) "{{{3
+function! s:TemplateFill(line, tokens) "{{{3
     let line = a:line
     for pair in a:tokens
         let line = substitute(line, '{{' . pair[0] . '}}', '\=' . string(pair[1]), 'g')
     endfor
     return line
+endfunction "}}}3
+
+function! s:TemplateRender(tpl, tokens) "{{{3
+    let lines = []
+    for raw in readfile(a:tpl)
+        call add(lines, s:TemplateFill(raw, a:tokens))
+    endfor
+    return lines
+endfunction "}}}3
+
+function! s:TemplateTokens() "{{{3
+    return [
+                \ ['author', s:author],
+                \ ['company', s:company],
+                \ ['project', s:project],
+                \ ['device', s:device],
+                \ ['email', s:email],
+                \ ['website', s:website],
+                \ ['filename', expand('%')],
+                \ ['modulename', fnamemodify(expand('%'), ':t:r')],
+                \ ['create_time', strftime('%Y/%m/%d %H:%M')],
+                \ ['last_modified', strftime('%Y/%m/%d %H:%M')],
+                \ ['date', strftime('%Y/%m/%d')],
+                \ ['year', strftime('%Y')],
+                \ ]
 endfunction "}}}3
 
 function AddHeader() "{{{3
@@ -672,7 +687,7 @@ function AddHeader() "{{{3
         return 0
     endif
 
-    let tpl = s:HeaderTemplatePath()
+    let tpl = s:TemplatePath('header')
     if !filereadable(tpl)
         echohl ErrorMsg
         echomsg 'automatic-verilog: 找不到文件头模板: ' . tpl
@@ -680,24 +695,7 @@ function AddHeader() "{{{3
         return 0
     endif
 
-    let tokens = [
-                \ ['author', s:author],
-                \ ['company', s:company],
-                \ ['project', s:project],
-                \ ['device', s:device],
-                \ ['email', s:email],
-                \ ['website', s:website],
-                \ ['filename', expand('%')],
-                \ ['create_time', strftime('%Y/%m/%d %H:%M')],
-                \ ['last_modified', strftime('%Y/%m/%d %H:%M')],
-                \ ['date', strftime('%Y/%m/%d')],
-                \ ['year', strftime('%Y')],
-                \ ]
-    let lines = []
-    for raw in readfile(tpl)
-        call add(lines, s:HeaderFill(raw, tokens))
-    endfor
-
+    let lines = s:TemplateRender(tpl, s:TemplateTokens())
     call append(0, lines)
 
     " 光标放到 Description 的下一行
